@@ -1,58 +1,88 @@
-# ChromeDownloader Tool
-💕💕 Download Google Chrome offline installer for x64 Windows or macOS
+# ChromeDownloader
 
-## System Requirements
-- **JDK**: Bellsoft Liberica Full JDK (includes JavaFX)
-- **OS**: Windows or macOS
-- **Architecture**: x64 (Windows) / Universal (macOS)
+A small JavaFX tool that downloads the **official Google Chrome offline installer** for
+Windows and macOS, so a machine can be installed without the online stub installer.
 
-## Install Dependencies
-1. Download and install Bellsoft Liberica Full JDK:
-   [https://bell-sw.com/pages/downloads](https://bell-sw.com/pages/downloads)
+It asks Google's update service for the current packages of the selected channel and
+lists the real download URLs, which can be downloaded directly or copied.
 
-## Compilation & Packaging
+## Features
 
-### Step 1: Compile Source Code
+- Chrome **Stable / Beta / Dev / Canary** channels
+- Proxy support: **HTTP**, **HTTPS**, **SOCKS5**, with optional username and password
+- Progress bar with percentage and transfer speed, cancellation at any time
+- Copy one link or all links to the clipboard
+- Nine UI languages, pre-selected from the operating system on first start
+
+## Requirements
+
+- **JDK**: [BellSoft Liberica Full JDK](https://bell-sw.com/pages/downloads) 17 or newer.
+  The *Full* build is required because it bundles JavaFX; a plain JDK will not compile
+  or run the sources.
+- **OS**: Windows x64 or macOS (Intel and Apple Silicon). Linux is not supported.
+- Network access to `tools.google.com` (or a proxy that can reach it).
+
+## Usage
+
+1. Start the application.
+2. Pick a version (Stable, Beta, Dev or Canary).
+3. Click **Fetch Download Links** (or press **Enter**) to query the available installers.
+4. Select a link and click **Download Selected Link**.
+5. When the download finishes, click **Open Folder** to show the saved file.
+
+Notes:
+
+- Files are saved to the `Downloads` folder of the current user. If a file with that
+  name already exists, the overwrite has to be confirmed.
+- **Esc** or **Cancel Download** asks for confirmation, then stops the running download
+  and deletes the partial file.
+- **Ctrl/Cmd+C** copies the selected link, **Ctrl/Cmd+Shift+C** copies all links. The
+  same actions are in the right-click menu of the link list.
+- Only one fetch or download runs at a time. The language can be changed at any time
+  from the **Language** menu.
+
+## Build
+
+The commands below are run from the repository root.
+
+### 1. Compile
+
 ```bash
-javac --add-modules javafx.controls,javafx.fxml *.java
+javac --add-modules javafx.controls *.java
 ```
 
-### Step 2: Create Executable JAR
+### 2. Create the executable JAR
+
 ```bash
 jar cfe app/ChromeDownloader.jar Main *.class i18n images
 ```
 
-### Step 3: Create Native Application
+This creates `app/ChromeDownloader.jar` with the main class and the language bundles and
+icons inside. It can be started directly with `java -jar app/ChromeDownloader.jar`.
 
-**Windows Version:**
+### 3. Create a native application
+
+Windows:
+
 ```bash
-jpackage --type app-image --name "ChromeDownloader" --input app --main-jar ChromeDownloader.jar --main-class Main --icon images/*.ico --java-options "-Xmx256m" --java-options "-XX:+UseSerialGC"
+jpackage --type app-image --name "ChromeDownloader" --input app \
+  --main-jar ChromeDownloader.jar --main-class Main \
+  --icon images/512.ico --java-options "-Xmx256m"
 ```
 
-**macOS Version:**
+macOS:
+
 ```bash
-jpackage --type dmg --name "ChromeDownloader" --input app --main-jar ChromeDownloader.jar --main-class Main --icon images/*.icns --java-options "-Xmx256m" --java-options "-XX:+UseSerialGC"
+jpackage --type dmg --name "ChromeDownloader" --input app \
+  --main-jar ChromeDownloader.jar --main-class Main \
+  --icon images/512.icns --java-options "-Xmx256m"
 ```
 
-> **Memory footprint:** the `-Xmx256m` option caps the Java heap and `-XX:+UseSerialGC`
-> avoids the extra garbage-collector threads, which keeps the process footprint small.
-> When running the JAR directly you can pass the same options:
-> `java -Xmx256m -XX:+UseSerialGC -jar ChromeDownloader.jar`
->
-> For an even smaller footprint add `-XX:TieredStopAtLevel=1` (C1-only JIT). It saves
-> another ~7 MB and starts faster; downloads are network bound, so the lower JIT tier
-> is not noticeable:
-> `java -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar ChromeDownloader.jar`
-> The same flag can be handed to `jpackage` as one more `--java-options` argument.
->
-> Measured working set on Windows 11, eight seconds after startup (minimum of several
-> runs): ~177 MB with the JVM defaults, ~151 MB with `-Xmx256m -XX:+UseSerialGC` and
-> ~144 MB with `-XX:TieredStopAtLevel=1` added.
+Pass one icon file, not a wildcard: `jpackage` does not expand shell globs. The result is
+written to the current directory (add `--dest out` to change that). `--icon` is optional,
+and `--type dmg` needs the macOS packaging tools that ship with the JDK.
 
-## Supported Languages
-The application ships with ten UI languages and pre-selects the language of the
-operating system on first start (Chinese systems are matched to the traditional or the
-simplified bundle by their region):
+## Languages
 
 | Language | Bundle |
 | --- | --- |
@@ -66,39 +96,19 @@ simplified bundle by their region):
 | Español | `i18n/messages-es_ES.properties` |
 | Русский | `i18n/messages-ru_RU.properties` |
 
-The bundles are UTF-8 encoded, are read with `ResourceBundle` and must keep the same
-keys. Text that is passed through `I18n.format(...)` is a `MessageFormat` pattern, so a
-literal apostrophe has to be written twice (`''`). Only the bundle of the active
-language is kept in memory, switching languages does not accumulate them.
+All bundles must keep the same keys as `messages-en_US.properties`; a missing key falls
+back to the key name. The files are UTF-8 encoded.
 
-## Line Endings
-`.gitattributes` pins the line endings, so the working copy is identical no matter
-which system checks it out (this overrides the local `core.autocrlf`, which would
-otherwise store LF on Windows but CRLF on macOS):
+## Limitations
 
-- all text files (`*.java`, `*.properties`, `*.md`, `LICENSE`) use **LF**, stored and
-  checked out, so no line-ending-only changes can show up in a diff,
-- `*.bat` / `*.cmd` keep **CRLF** (cmd.exe rejects LF) and `*.sh` keeps **LF**,
-- `images/*` and `*.jar` / `*.class` are binary and are never converted.
+- Downloads over 2 GB are rejected.
+- Interrupted downloads start over; there is no resume support.
 
-The sources are plain LF; the Java compiler, `jar`, `jpackage` and `ResourceBundle`
-all read them the same on Windows and macOS. No text file is written by the
-application itself, and the only place that needs a platform line break (copying all
-links to the clipboard) uses `System.lineSeparator()`.
+## See also
 
-## Usage Instructions
-1. Launch the ChromeDownloader application
-2. Select your preferred Chrome version from the list
-3. Click **Fetch Download Links** (or press **Enter**) to retrieve the offline installer URLs
-4. Select the link you want and click **Download Selected Link**
-5. When the download finishes, click **Open Folder** to jump to the saved installer,
-   and press **Esc** to cancel a running download
+- [Chrome++](https://github.com/Bush2021/chrome_plus) — if you need a portable Chrome
+  instead of the installer.
 
-The window can be resized; the link list grows with it, and the status bar at the
-bottom always shows what the application is currently doing.
+## License
 
-## Portable Chrome
-If you need a portable version of Chrome browser, try:
-- **Chrome++**: [https://github.com/Bush2021/chrome_plus](https://github.com/Bush2021/chrome_plus)
-
-
+[MIT](LICENSE)
